@@ -16,7 +16,7 @@ public class AppHarbr :
 #endif
 {
     public static AHSdkConfiguration SdkConfiguration = null;
-    private const string version = "1.27.0";
+    private const string version = "1.28.0";
 
     /// <summary>
     /// Gets the current AppHarbr plugin version.
@@ -273,5 +273,112 @@ public class AHTimeLimitConfig
     {
         TimeLimitInSeconds[timeout] = timeLimit;
         return this;
+    }
+}
+
+public sealed class ReportByUserReason
+{
+    public int Id { get; }
+    public string WireValue { get; }
+    public string DisplayText { get; }
+
+    private ReportByUserReason(int id, string wireValue, string displayText)
+    {
+        Id = id;
+        WireValue = wireValue;
+        DisplayText = displayText;
+    }
+
+    public static readonly ReportByUserReason AutoPlay            = new(1,  "AUTO_PLAY", "Plays Sound or Video Automatically");
+    public static readonly ReportByUserReason Offensive           = new(2,  "OFFENSIVE", "Contains Offensive Content");
+    public static readonly ReportByUserReason Deceptive           = new(3,  "DECEPTIVE", "Deceptive or Misleading");
+    public static readonly ReportByUserReason PopUp               = new(4,  "POP_UP", "Initiated a Pop-up");
+    public static readonly ReportByUserReason DislikeAd           = new(5,  "DISLIKE_AD", "I Don't Like the Ad Content");
+    public static readonly ReportByUserReason RegulationViolation = new(6,  "REGULATION_VIOLATION", "Regulation Violation");
+    public static readonly ReportByUserReason ContentCovered      = new(7,  "CONTENT_COVERED", "Covers the Site Content");
+    public static readonly ReportByUserReason FlickerAd           = new(8,  "FLICKER_AD", "Flickering Ad");
+    public static readonly ReportByUserReason Irrelevant          = new(9,  "IRRELEVANT", "Not Relevant to Me");
+    public static readonly ReportByUserReason BrokenAd            = new(10, "BROKEN_AD", "Broken Ad");
+    public static readonly ReportByUserReason Other               = new(99, "OTHER", "Other");
+
+    private static readonly Dictionary<int, ReportByUserReason> ById = new()
+    {
+        [1]  = AutoPlay,
+        [2]  = Offensive,
+        [3]  = Deceptive,
+        [4]  = PopUp,
+        [5]  = DislikeAd,
+        [6]  = RegulationViolation,
+        [7]  = ContentCovered,
+        [8]  = FlickerAd,
+        [9]  = Irrelevant,
+        [10] = BrokenAd,
+        [99] = Other
+    };
+
+    /// number -> ReportByUserReason, or null if the number isn't a valid id
+    public static ReportByUserReason FromId(int id) =>
+        ById.TryGetValue(id, out var reason) ? reason : null;
+
+    public override string ToString() => WireValue;
+}
+
+public sealed class AdReportError
+{
+    public int Id { get; }
+
+    private AdReportError(int id)
+    {
+        Id = id;
+    }
+
+    public static readonly AdReportError SdkNotReady                = new(0);
+    public static readonly AdReportError FeatureDisabled            = new(1);
+    public static readonly AdReportError NotSampled                 = new(2);
+    public static readonly AdReportError UnitIdNotFound             = new(3);
+    public static readonly AdReportError AlreadyReported            = new(4);
+    public static readonly AdReportError NativeNotSupported         = new(5);
+    public static readonly AdReportError StaleAd                    = new(6);
+    public static readonly AdReportError AdNoLongerAvailable        = new(7);
+    public static readonly AdReportError MediationReferenceNotFound = new(8);
+
+    private static readonly Dictionary<int, AdReportError> ById = new()
+    {
+        [0] = SdkNotReady,
+        [1] = FeatureDisabled,
+        [2] = NotSampled,
+        [3] = UnitIdNotFound,
+        [4] = AlreadyReported,
+        [5] = NativeNotSupported,
+        [6] = StaleAd,
+        [7] = AdNoLongerAvailable,
+        [8] = MediationReferenceNotFound
+    };
+
+    /// id -> AdReportError, or null if the id isn't a valid id
+    public static AdReportError FromId(int id) =>
+        ById.TryGetValue(id, out var error) ? error : null;
+}
+
+public class AdReportResultInfo
+{
+    public string UnitId { get; }
+    public AHAdFormat AdFormat { get; }
+    public ReportByUserReason Reason { get; }
+    public bool Success { get; }
+    public AdReportError Error { get; }
+
+    public AdReportResultInfo(
+        string unitId,
+        AHAdFormat adFormat,
+        ReportByUserReason reason,
+        bool success,
+        AdReportError error = null)
+    {
+        UnitId = unitId;
+        AdFormat = adFormat;
+        Reason = reason;
+        Success = success;
+        Error = error;
     }
 }

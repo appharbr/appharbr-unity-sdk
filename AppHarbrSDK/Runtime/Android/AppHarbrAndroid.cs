@@ -140,6 +140,29 @@ public class AppHarbrAndroid : AndroidAdWatcher
        return sb.ToString();
    }
 
+    public static void ReportAd(string adUnitId, AHAdFormat adFormat, ReportByUserReason reason, string mediationReferenceId = null)
+    {
+        try
+        {
+            if (ahUnityMediatorsClass == null)
+            {
+                return;
+            }
+            if (reason == null)
+            {
+                Debug.Log("Cannot report ad with ad unit id [" + adUnitId + "]: reason is null");
+                return;
+            }
+
+            // The AHUnityMediators.reportAd gateway takes the format and reason as ids and rebuilds
+            // the enums in Java. adUnitId / mediationReferenceId are strings and are passed through directly.
+            ahUnityMediatorsClass.CallStatic("reportAd", adUnitId, (int)adFormat, reason.Id, mediationReferenceId);
+        }
+        catch (Exception e)
+        {
+            Debug.Log("Problem while reporting ad " + adFormat + " with ad unit id [" + adUnitId + "]\n" + e.Message + "\n" + e.StackTrace);
+        }
+    }
 
     private static AndroidJavaObject getApplicationContext()
     {

@@ -296,6 +296,25 @@ public class AppHarbriOS
     {
         WatchBanner(adUnitId);
     }
+
+    [DllImport("__Internal")]
+    private static extern void appHarbrReportAd(string adUnitId, int adFormat, int reason, string mediationReferenceId);
+
+    public static void ReportAd(string adUnitId, AHAdFormat adFormat, ReportByUserReason reason, string mediationReferenceId = null)
+    {
+        // A null string reaches the native bridge as a NULL pointer, which it doesn't accept.
+        if (string.IsNullOrEmpty(adUnitId))
+        {
+            Debug.Log("Cannot report ad: ad unit id is null or empty");
+            return;
+        }
+        if (reason == null)
+        {
+            Debug.Log("Cannot report ad with ad unit id [" + adUnitId + "]: reason is null");
+            return;
+        }
+        appHarbrReportAd(adUnitId, (int)adFormat, reason.Id, mediationReferenceId);
+    }
 #endif
 
 }

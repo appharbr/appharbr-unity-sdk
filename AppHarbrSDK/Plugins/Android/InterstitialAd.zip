@@ -8,6 +8,7 @@ import com.appharbr.sdk.engine.adformat.AdFormat;
 import com.appharbr.unity.mediation.AHUnityMediators;
 import com.unity3d.mediation.LevelPlayAdError;
 import com.unity3d.mediation.LevelPlayAdInfo;
+import com.unity3d.mediation.impression.LevelPlayImpressionDataListener;
 import com.unity3d.mediation.interstitial.LevelPlayInterstitialAd;
 import com.unity3d.mediation.interstitial.LevelPlayInterstitialAd.Config;
 import com.unity3d.mediation.interstitial.LevelPlayInterstitialAdListener;
@@ -16,9 +17,6 @@ import com.unity3d.player.UnityPlayer;
 public class InterstitialAd {
       Activity mActivity;
       LevelPlayInterstitialAd mInterstitialAd;
-      // AppHarbr ==========================================
-      IUnityInterstitialAdListener interstitialAdListener;
-      // AppHarbr ==========================================
 
       public InterstitialAd(String adUnitId, Config config, IUnityInterstitialAdListener interstitialAdListener) {
          this.mActivity = UnityPlayer.currentActivity;
@@ -27,77 +25,86 @@ public class InterstitialAd {
       }
 
       private void setupInterstitialListener(IUnityInterstitialAdListener interstitialAdListener) {
-          // AppHarbr ==========================================
-          this.interstitialAdListener = interstitialAdListener;
+         // NOTE: the LevelPlay SDK delivers these callbacks on the Android UI thread. Invoking the
+         // IUnityInterstitialAdListener proxy crosses into the Unity scripting runtime, which can
+         // block for an unbounded time (GC / thread attach), so the UI thread must not do it. Values
+         // are stringifies on the delivering thread, then the proxy call is handed to the background executor.
+         LevelPlayInterstitialAdListener levelPlayInterstitialAdListener = new LevelPlayInterstitialAdListener() {
+            @Override
+            public void onAdLoaded(LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdLoaded(adInfo));
+               }
+            }
 
-          LevelPlayInterstitialAdListener ahWrapperCallback = null;
-          if (AHUnityMediators.isWatchingAdUnitId(AdFormat.INTERSTITIAL, mInterstitialAd.getAdUnitId())) {
-              ahWrapperCallback = AppHarbr.addInterstitial(
-                      AHUnityMediators.mediationSdk,
-                      this.mInterstitialAd,
-                      mLevelPlayInterstitialAdListener,
-                      AHUnityMediators.ahAnalyze
-              );
-          }
+            @Override
+            public void onAdLoadFailed(LevelPlayAdError levelPlayAdError) {
+               if (interstitialAdListener != null) {
+                  final String error = LevelPlayUtils.adErrorToString(levelPlayAdError);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdLoadFailed(error));
+               }
+            }
 
-          Log.i("AppHarbrUnityPackage", "AppHarbr Integrated Interstitial for " + this.mInterstitialAd.getAdUnitId() + "? " + (ahWrapperCallback != null));
-          this.mInterstitialAd.setListener(ahWrapperCallback != null
-                  ? ahWrapperCallback
-                  : mLevelPlayInterstitialAdListener);
-          // AppHarbr ==========================================
+            @Override
+            public void onAdDisplayed(LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdDisplayed(adInfo));
+               }
+            }
+
+            @Override
+            public void onAdClosed(LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdClosed(adInfo));
+               }
+            }
+
+            @Override
+            public void onAdClicked(LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdClicked(adInfo));
+               }
+            }
+
+            @Override
+            public void onAdDisplayFailed(LevelPlayAdError levelPlayAdError, LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String error = LevelPlayUtils.adErrorToString(levelPlayAdError);
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdDisplayFailed(error, adInfo));
+               }
+            }
+
+            @Override
+            public void onAdInfoChanged(LevelPlayAdInfo levelPlayAdInfo) {
+               if (interstitialAdListener != null) {
+                  final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                  AndroidBridgeUtilities.postBackgroundTask(() -> interstitialAdListener.onAdInfoChanged(adInfo));
+               }
+            }
+         };
+
+         // TODO AppHarbr ===========================================================================================================
+         LevelPlayInterstitialAdListener ahWrapperCallback = null;
+         if (AHUnityMediators.isWatchingAdUnitId(AdFormat.INTERSTITIAL, mInterstitialAd.getAdUnitId())) {
+             ahWrapperCallback = AppHarbr.addInterstitial(
+                     AHUnityMediators.mediationSdk,
+                     this.mInterstitialAd,
+                     levelPlayInterstitialAdListener,
+                     AHUnityMediators.ahAnalyze
+             );
+         }
+
+         Log.i("AppHarbrUnityPackage", "AppHarbr Integrated Interstitial for " + this.mInterstitialAd.getAdUnitId() + "? " + (ahWrapperCallback != null));
+         this.mInterstitialAd.setListener(ahWrapperCallback != null
+                 ? ahWrapperCallback
+                 : levelPlayInterstitialAdListener);
+         // TODO AppHarbr =============================================================================================================
       }
-
-      private final LevelPlayInterstitialAdListener mLevelPlayInterstitialAdListener = new LevelPlayInterstitialAdListener() {
-        @Override
-        public void onAdLoaded(LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdLoaded(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-
-        @Override
-        public void onAdLoadFailed(LevelPlayAdError levelPlayAdError) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdLoadFailed(LevelPlayUtils.adErrorToString(levelPlayAdError));
-            }
-        }
-
-        @Override
-        public void onAdDisplayed(LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdDisplayed(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-
-        @Override
-        public void onAdClosed(LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdClosed(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-
-        @Override
-        public void onAdClicked(LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdClicked(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-
-        @Override
-        public void onAdDisplayFailed(LevelPlayAdError levelPlayAdError, LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdDisplayFailed(LevelPlayUtils.adErrorToString(levelPlayAdError),
-                        LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-
-        @Override
-        public void onAdInfoChanged(LevelPlayAdInfo levelPlayAdInfo) {
-            if (interstitialAdListener != null) {
-                interstitialAdListener.onAdInfoChanged(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-            }
-        }
-    };
 
       public void loadAd() {
         this.mInterstitialAd.loadAd();
@@ -117,6 +124,13 @@ public class InterstitialAd {
 
       public String getAdId() {
           return this.mInterstitialAd.getAdId();
+      }
+
+      public void setImpressionDataListener(UnityImpressionDataListener listener) {
+          LevelPlayImpressionDataListener nativeListener = listener == null ? null
+              : impressionData -> AndroidBridgeUtilities.postBackgroundTask(
+                  () -> listener.onImpressionSuccess(AndroidBridgeUtilities.getImpressionDataString(impressionData)));
+          this.mInterstitialAd.setImpressionDataListener(nativeListener);
       }
 
       public static class ConfigBuilder {

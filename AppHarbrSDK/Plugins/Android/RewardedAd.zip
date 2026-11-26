@@ -8,6 +8,7 @@ import com.appharbr.sdk.engine.adformat.AdFormat;
 import com.appharbr.unity.mediation.AHUnityMediators;
 import com.unity3d.mediation.LevelPlayAdError;
 import com.unity3d.mediation.LevelPlayAdInfo;
+import com.unity3d.mediation.impression.LevelPlayImpressionDataListener;
 import com.unity3d.mediation.rewarded.LevelPlayReward;
 import com.unity3d.mediation.rewarded.LevelPlayRewardedAd;
 import com.unity3d.mediation.rewarded.LevelPlayRewardedAd.Config;
@@ -18,9 +19,6 @@ public class RewardedAd {
    Activity mActivity;
 
    LevelPlayRewardedAd mRewardedAd;
-    // AppHarbr ==========================================
-    IUnityRewardedAdListener rewardedAdListener;
-    // AppHarbr ==========================================
 
    public RewardedAd(String adUnitId, Config config, IUnityRewardedAdListener rewardedAdListener) {
       this.mActivity = UnityPlayer.currentActivity;
@@ -30,84 +28,98 @@ public class RewardedAd {
    }
 
    private void setupRewardedListener(IUnityRewardedAdListener rewardedAdListener) {
-       // AppHarbr ==========================================
-       this.rewardedAdListener = rewardedAdListener;
+      // NOTE: the LevelPlay SDK delivers these callbacks on the Android UI thread. Invoking the
+      // IUnityRewardedAdListener proxy crosses into the Unity scripting runtime, which can block for
+      // an unbounded time (GC / thread attach), so the UI thread must not do it. Values are
+      // stringifies on the delivering thread, then the proxy call is handed to the background executor.
+      LevelPlayRewardedAdListener levelPlayRewardedAdListener = new LevelPlayRewardedAdListener() {
+         @Override
+         public void onAdLoaded(LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdLoaded(adInfo));
+            }
+         }
 
+         @Override
+         public void onAdLoadFailed(LevelPlayAdError levelPlayAdError) {
+            if (rewardedAdListener != null) {
+               final String error = LevelPlayUtils.adErrorToString(levelPlayAdError);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdLoadFailed(error));
+            }
+         }
+
+         @Override
+         public void onAdDisplayed(LevelPlayAdInfo levelPlayAdInfo) {
+             if (rewardedAdListener != null) {
+                final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+                AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdDisplayed(adInfo));
+             }
+         }
+
+         @Override
+         public void onAdRewarded(LevelPlayReward levelPlayReward,
+             LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               final String rewardName = levelPlayReward.getName();
+               final int rewardAmount = levelPlayReward.getAmount();
+               AndroidBridgeUtilities.postBackgroundTask(
+                   () -> rewardedAdListener.onAdRewarded(adInfo, rewardName, rewardAmount));
+            }
+         }
+
+         @Override
+         public void onAdDisplayFailed(LevelPlayAdError levelPlayAdError, LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String error = LevelPlayUtils.adErrorToString(levelPlayAdError);
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdDisplayFailed(error, adInfo));
+            }
+         }
+
+         @Override
+         public void onAdClosed(LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdClosed(adInfo));
+            }
+         }
+
+         @Override
+         public void onAdInfoChanged(LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdInfoChanged(adInfo));
+            }
+         }
+
+         @Override
+         public void onAdClicked(LevelPlayAdInfo levelPlayAdInfo) {
+            if (rewardedAdListener != null) {
+               final String adInfo = LevelPlayUtils.adInfoToString(levelPlayAdInfo);
+               AndroidBridgeUtilities.postBackgroundTask(() -> rewardedAdListener.onAdClicked(adInfo));
+            }
+         }
+      };
+
+      // TODO AppHarbr ======================================================================================
       LevelPlayRewardedAdListener ahWrapperCallback = null;
       if (AHUnityMediators.isWatchingAdUnitId(AdFormat.REWARDED, mRewardedAd.getAdUnitId())) {
          ahWrapperCallback = AppHarbr.addRewardedAd(
                  AHUnityMediators.mediationSdk,
                  this.mRewardedAd,
-                 mLevelPlayRewardedAdListener,
+                 levelPlayRewardedAdListener,
                  AHUnityMediators.ahAnalyze
          );
       }
 
-       Log.i("AppHarbrUnityPackage", "AppHarbr Integrated Rewarded for " + this.mRewardedAd.getAdUnitId() + "? " + (ahWrapperCallback != null));
+      Log.i("AppHarbrUnityPackage", "AppHarbr Integrated Rewarded for " + this.mRewardedAd.getAdUnitId() + "? " + (ahWrapperCallback != null));
       this.mRewardedAd.setListener(ahWrapperCallback != null
               ? ahWrapperCallback
-              : mLevelPlayRewardedAdListener );
-       // AppHarbr =========================================
+              : levelPlayRewardedAdListener);
+      // TODO AppHarbr ======================================================================================
    }
-
-   private final LevelPlayRewardedAdListener mLevelPlayRewardedAdListener = new LevelPlayRewardedAdListener() {
-      @Override
-      public void onAdLoaded(LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdLoaded(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-
-      @Override
-      public void onAdLoadFailed(LevelPlayAdError levelPlayAdError) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdLoadFailed(LevelPlayUtils.adErrorToString(levelPlayAdError));
-         }
-      }
-
-      @Override
-      public void onAdDisplayed(LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdDisplayed(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-
-      @Override
-      public void onAdRewarded(LevelPlayReward levelPlayReward,
-              LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdRewarded(LevelPlayUtils.adInfoToString(levelPlayAdInfo), levelPlayReward.getName(), levelPlayReward.getAmount());
-         }
-      }
-
-      @Override
-      public void onAdDisplayFailed(LevelPlayAdError levelPlayAdError, LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdDisplayFailed(LevelPlayUtils.adErrorToString(levelPlayAdError), LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-
-      @Override
-      public void onAdClosed(LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdClosed(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-
-      @Override
-      public void onAdInfoChanged(LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdInfoChanged(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-
-      @Override
-      public void onAdClicked(LevelPlayAdInfo levelPlayAdInfo) {
-         if (rewardedAdListener != null) {
-            rewardedAdListener.onAdClicked(LevelPlayUtils.adInfoToString(levelPlayAdInfo));
-         }
-      }
-   };
 
    public void loadAd(){
       this.mRewardedAd.loadAd();
@@ -131,6 +143,13 @@ public class RewardedAd {
 
    public LevelPlayReward getReward(String placement) {
       return this.mRewardedAd.getReward(placement);
+   }
+
+   public void setImpressionDataListener(UnityImpressionDataListener listener) {
+      LevelPlayImpressionDataListener nativeListener = listener == null ? null
+          : impressionData -> AndroidBridgeUtilities.postBackgroundTask(
+              () -> listener.onImpressionSuccess(AndroidBridgeUtilities.getImpressionDataString(impressionData)));
+      this.mRewardedAd.setImpressionDataListener(nativeListener);
    }
 
     public static class ConfigBuilder {

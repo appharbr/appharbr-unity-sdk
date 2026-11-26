@@ -32,6 +32,7 @@ public class AppHarbrSdkCallbacks : MonoBehaviour
     public static event Action<AHIncidentData> OnAdBlockedEvent;
     public static event Action<AHIncidentData> OnAdIncidentEvent;
     public static event Action<AHIncidentData> OnAdAnalyzedEvent;
+    public static event Action<AdReportResultInfo> OnAdReportByUserEvent;
 
 #if !UNITY_EDITOR
     void Awake()
@@ -181,6 +182,32 @@ public class AppHarbrSdkCallbacks : MonoBehaviour
             );
             MainThreadDispatcher.InvokeOnMainThread(() => OnAdAnalyzedEvent?.Invoke(ahIncidentData));
 
+        }
+        else if (eventName == "OnAdReportByUserEvent")
+        {
+            if (OnAdReportByUserEvent == null)
+            {
+                return;
+            }
+
+            var adUnitId = AppHarbrSdkUtils.GetStringFromDictionary(eventProps, "adUnitId", "");
+            var adFormatIntValue = AppHarbrSdkUtils.GetIntFromDictionary(eventProps, "adFormat");
+            var reasonIntValue = AppHarbrSdkUtils.GetIntFromDictionary(eventProps, "reason", 99);
+            var success = AppHarbrSdkUtils.GetBoolFromDictionary(eventProps, "success", false);
+            var errorId = AppHarbrSdkUtils.GetIntFromDictionary(eventProps, "error", -1);
+
+            var adFormatEnumValue = (AHAdFormat)Enum.ToObject(typeof(AHAdFormat), adFormatIntValue);
+            var reasonValue = ReportByUserReason.FromId(reasonIntValue);
+            AdReportError error = AdReportError.FromId(errorId);
+
+            var adReportResultInfo = new AdReportResultInfo(
+                unitId: adUnitId,
+                adFormat: adFormatEnumValue,
+                reason: reasonValue,
+                success: success,
+                error: error
+            );
+            MainThreadDispatcher.InvokeOnMainThread(() => OnAdReportByUserEvent?.Invoke(adReportResultInfo));
         }
     }
 

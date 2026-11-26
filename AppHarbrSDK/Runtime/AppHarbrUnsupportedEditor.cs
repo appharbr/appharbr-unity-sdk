@@ -92,6 +92,11 @@ public class AppHarbrUnsupportedEditor
     {
 
     }
+
+    public static void ReportAd(string adUnitId, AHAdFormat adFormat, ReportByUserReason reason, string mediationReferenceId = null)
+    {
+        // unsupported
+    }
 }
 
 #endif
