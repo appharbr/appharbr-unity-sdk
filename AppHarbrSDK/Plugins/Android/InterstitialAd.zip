@@ -130,7 +130,19 @@ public class InterstitialAd {
           LevelPlayImpressionDataListener nativeListener = listener == null ? null
               : impressionData -> AndroidBridgeUtilities.postBackgroundTask(
                   () -> listener.onImpressionSuccess(AndroidBridgeUtilities.getImpressionDataString(impressionData)));
-          this.mInterstitialAd.setImpressionDataListener(nativeListener);
+          // TODO AppHarbr ===========================================================================================================
+          // LevelPlayInterstitialAd.setImpressionDataListener exists only in LevelPlay SDK 9.5.0+.
+          // It is called by reflection so this file also compiles against older LevelPlay SDK versions.
+          try {
+              LevelPlayInterstitialAd.class
+                  .getMethod("setImpressionDataListener", LevelPlayImpressionDataListener.class)
+                  .invoke(this.mInterstitialAd, nativeListener);
+          } catch (NoSuchMethodException e) {
+              Log.w("AppHarbrUnityPackage", "Per-ad impression listener needs LevelPlay SDK 9.5.0+");
+          } catch (Throwable t) {
+              Log.e("AppHarbrUnityPackage", "setImpressionDataListener failed", t);
+          }
+          // TODO AppHarbr =============================================================================================================
       }
 
       public static class ConfigBuilder {

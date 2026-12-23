@@ -164,6 +164,7 @@ public enum AHAdBlockReason : int
     BlocklistTypeBrandSafetyCreativeFileSize = 39,
     BlocklistTypeBrandSafetyFloatingAd = 40,
     BlocklistTypeBrandSafetyDeceptiveAd = 41,
+    BlocklistTypeBrandSafetyLpCategoryAnimatedWeapons = 42,
     BlocklistTypeSecurityDeceptiveSite = 83,
     BlocklistTypeBrandSafetyAppStoreCategoryBooks = 100,
     BlocklistTypeBrandSafetyAppStoreCategoryBusiness = 101,
